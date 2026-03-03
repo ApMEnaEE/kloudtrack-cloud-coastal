@@ -3,6 +3,8 @@ matplotlib.use('Agg')  # Use non-interactive backend
 import matplotlib.pyplot as plt
 from datetime import datetime
 import re
+import numpy as np
+from scipy.interpolate import make_interp_spline
 
 # Read data from file
 with open('data.txt', 'r') as f:
@@ -39,12 +41,32 @@ for line in data_text.strip().split('\n'):
 # Create the plot
 plt.figure(figsize=(14, 7))
 
-# Plot each parameter with different colors
-plt.plot(timestamps, raw_values, label='Raw', color='#FF6B6B', linewidth=1.5, marker='o', markersize=3, alpha=0.8)
-plt.plot(timestamps, median_values, label='Median', color='#4ECDC4', linewidth=1.5, marker='s', markersize=3, alpha=0.8)
-plt.plot(timestamps, mean_values, label='Mean', color='#45B7D1', linewidth=1.5, marker='^', markersize=3, alpha=0.8)
-plt.plot(timestamps, mode_values, label='Mode', color='#FFA07A', linewidth=1.5, marker='d', markersize=3, alpha=0.8)
-plt.plot(timestamps, ema_values, label='EMA', color='#98D8C8', linewidth=1.5, marker='*', markersize=5, alpha=0.8)
+# Convert timestamps to numeric values for interpolation
+x_numeric = np.arange(len(timestamps))
+x_smooth = np.linspace(x_numeric.min(), x_numeric.max(), 300)
+
+# Create smooth splines for each parameter
+spl_raw = make_interp_spline(x_numeric, raw_values, k=3)
+spl_median = make_interp_spline(x_numeric, median_values, k=3)
+spl_mean = make_interp_spline(x_numeric, mean_values, k=3)
+spl_mode = make_interp_spline(x_numeric, mode_values, k=3)
+spl_ema = make_interp_spline(x_numeric, ema_values, k=3)
+
+raw_smooth = spl_raw(x_smooth)
+median_smooth = spl_median(x_smooth)
+mean_smooth = spl_mean(x_smooth)
+mode_smooth = spl_mode(x_smooth)
+ema_smooth = spl_ema(x_smooth)
+
+# Create smooth timestamp array for x-axis
+timestamps_smooth = [timestamps[0] + (timestamps[-1] - timestamps[0]) * (i / (len(x_smooth) - 1)) for i in range(len(x_smooth))]
+
+# Plot each parameter with smooth curves
+plt.plot(timestamps_smooth, raw_smooth, label='Raw', color='#FF6B6B', linewidth=2.5, alpha=0.9)
+plt.plot(timestamps_smooth, median_smooth, label='Median', color='#4ECDC4', linewidth=2.5, alpha=0.9)
+plt.plot(timestamps_smooth, mean_smooth, label='Mean', color='#45B7D1', linewidth=2.5, alpha=0.9)
+plt.plot(timestamps_smooth, mode_smooth, label='Mode', color='#FFA07A', linewidth=2.5, alpha=0.9)
+plt.plot(timestamps_smooth, ema_smooth, label='EMA', color='#98D8C8', linewidth=2.5, alpha=0.9)
 
 # Customize the plot
 plt.title('Time-Series Data: Water Level Measurements', fontsize=16, fontweight='bold')
@@ -59,5 +81,7 @@ plt.xticks(rotation=45, ha='right')
 # Tight layout to prevent label cutoff
 plt.tight_layout()
 
-# Display the plot
-plt.show()
+# Save the plot to a file
+output_path = 'water_level_plot.png'
+plt.savefig(output_path, dpi=300, bbox_inches='tight')
+print(f"Plot saved to: {output_path}")
